@@ -1,18 +1,18 @@
 package org.sadaqa.jariya.amawi;
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Handler;
 import android.os.IBinder;
-import android.os.Looper;
 import android.os.PowerManager;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
@@ -23,21 +23,24 @@ import java.io.File;
 import java.util.Locale;
 public class DhikrService extends Service implements TextToSpeech.OnInitListener {
   private TextToSpeech tts;
-  private boolean ready = false, pending = false, langOk = true;
+  private boolean ready = false, pending = false, langOk = true, chan = false;
   private volatile boolean fileReady = false;
   private volatile String curId = "";
   private int count = 0, fails = 0, synCount = 0;
   private MediaPlayer mp;
   private File wav;
-  private final Handler h = new Handler(Looper.getMainLooper());
   private PowerManager.WakeLock wl;
-  private String text = "";
-  private String voice = "";
+  private String text = "", voice = "", lastNote = "";
   private long ms = 60000;
-  private final Runnable tick = new Runnable() {
-    public void run() { speakNow(); h.postDelayed(this, ms); }
-  };
   @Override public IBinder onBind(Intent i) { return null; }
+  @Override public void onCreate() {
+    super.onCreate();
+    SharedPreferences sp = getSharedPreferences("dhikr", 0);
+    text = sp.getString("text", "");
+    voice = sp.getString("voice", "");
+    ms = sp.getLong("ms", 60000);
+    lastNote = text;
+  }
   private Notification note(String content) {
     PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
     Intent s = new Intent(this, DhikrService.class); s.setAction("STOP");
@@ -51,26 +54,51 @@ public class DhikrService extends Service implements TextToSpeech.OnInitListener
       .setOngoing(true).build();
   }
   private void notifyText(String c) {
+    lastNote = c;
     ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(7, note(c));
   }
-  @Override public int onStartCommand(Intent i, int f, int id) {
-    if (i != null && "STOP".equals(i.getAction())) { stopSelf(); return START_NOT_STICKY; }
-    if (i != null) {
-      String t = i.getStringExtra("text"); if (t != null) text = t;
-      String v = i.getStringExtra("voice"); voice = v == null ? "" : v;
-      ms = i.getLongExtra("ms", 60000);
-    }
-    NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-    if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(new NotificationChannel("dhikr", "الأذكار الناطقة", NotificationManager.IMPORTANCE_LOW));
-    ServiceCompat.startForeground(this, 7, note(text), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+  private PendingIntent tickPi() {
+    Intent t = new Intent(this, DhikrService.class); t.setAction("TICK");
+    int fl = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+    return Build.VERSION.SDK_INT >= 26 ? PendingIntent.getForegroundService(this, 2, t, fl) : PendingIntent.getService(this, 2, t, fl);
+  }
+  private void scheduleNext() {
+    AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+    PendingIntent show = PendingIntent.getActivity(this, 3, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+    am.setAlarmClock(new AlarmManager.AlarmClockInfo(System.currentTimeMillis() + ms, show), tickPi());
+  }
+  private void cancelAlarm() {
+    ((AlarmManager) getSystemService(ALARM_SERVICE)).cancel(tickPi());
+  }
+  private void hold() {
     if (wl == null) {
       PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
       wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sadaqa:dhikr");
-      wl.acquire();
+      wl.setReferenceCounted(false);
     }
-    h.removeCallbacks(tick);
+    wl.acquire(30000);
+  }
+  @Override public int onStartCommand(Intent i, int f, int id) {
+    String act = i == null ? null : i.getAction();
+    if ("STOP".equals(act)) { cancelAlarm(); stopSelf(); return START_NOT_STICKY; }
+    boolean isTick = "TICK".equals(act);
+    if (!isTick && i != null) {
+      String t = i.getStringExtra("text"); if (t != null) text = t;
+      String v = i.getStringExtra("voice"); voice = v == null ? "" : v;
+      ms = i.getLongExtra("ms", 60000);
+      getSharedPreferences("dhikr", 0).edit().putString("text", text).putString("voice", voice).putLong("ms", ms).apply();
+      lastNote = text;
+      count = 0;
+    }
+    if (Build.VERSION.SDK_INT >= 26 && !chan) {
+      ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(new NotificationChannel("dhikr", "الأذكار الناطقة", NotificationManager.IMPORTANCE_LOW));
+      chan = true;
+    }
+    ServiceCompat.startForeground(this, 7, note(lastNote), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
     if (tts == null) { tts = new TextToSpeech(this, this); }
-    else if (ready) { applyVoice(); synth(); h.postDelayed(tick, ms); }
+    else if (ready && !isTick) { applyVoice(); synth(); }
+    if (isTick) speakNow();
+    scheduleNext();
     return START_REDELIVER_INTENT;
   }
   @Override public void onInit(int status) {
@@ -87,8 +115,6 @@ public class DhikrService extends Service implements TextToSpeech.OnInitListener
     applyVoice();
     synth();
     if (pending) { pending = false; speakNow(); }
-    h.removeCallbacks(tick);
-    h.postDelayed(tick, ms);
   }
   private void applyVoice() {
     int r = tts.setLanguage(new Locale("ar"));
@@ -123,10 +149,11 @@ public class DhikrService extends Service implements TextToSpeech.OnInitListener
     } catch (Exception e) { return false; }
   }
   private void speakNow() {
+    hold();
     boolean viaFile = fileReady && wav != null && playFile();
     if (!viaFile) {
-      if (!ready) return;
-      int r = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "d");
+      if (!ready) { pending = true; return; }
+      int r = tts.speak(text, TextToSpeech.QUEUE_ADD, null, "d");
       if (r != TextToSpeech.SUCCESS) {
         fails++;
         if (fails > 3) { notifyText("تعذر النطق، افتح التطبيق وأعد التشغيل"); return; }
@@ -140,10 +167,10 @@ public class DhikrService extends Service implements TextToSpeech.OnInitListener
     notifyText(langOk ? "نُطق " + count + " مرة" + (viaFile ? "" : " (احتياطي)") : "لا يوجد صوت عربي مثبت على الجهاز");
   }
   @Override public void onDestroy() {
-    h.removeCallbacks(tick);
+    cancelAlarm();
     if (mp != null) { try { mp.release(); } catch (Exception e) { } }
     if (tts != null) { tts.stop(); tts.shutdown(); }
     if (wl != null && wl.isHeld()) wl.release();
     super.onDestroy();
   }
-  }
+}
