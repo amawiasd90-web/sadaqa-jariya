@@ -1,0 +1,6 @@
+{
+  "appId": "org.sadaqa.jariya.amawi",
+  "appName": "صدقة جارية",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}
