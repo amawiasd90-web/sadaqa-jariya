@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>صدقة جارية</title>
+<style>
+:root{--g:#0f5c4a;--g2:#1b7f66;--gold:#c9a24a;--bg:#f6f1e4;--tx:#1d2b26}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"Amiri","Noto Naskh Arabic",system-ui,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:70px}
+header{background:var(--g);color:#fff;text-align:center;padding:14px 8px;border-bottom:4px solid var(--gold);font-size:20px}
+section{display:none;padding:14px}section.on{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:2px solid var(--gold)}
+nav button{flex:1;border:0;background:none;padding:10px 2px;font:inherit;font-size:13px;color:#666}
+nav button.on{color:var(--g);font-weight:bold;background:#eaf3ef}
+.card{background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 5px #0002;line-height:2}
+.photo{width:100%;border-radius:14px;border:3px solid var(--gold)}
+h2{color:var(--g);margin:6px 0}
+button.b{background:var(--g);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;margin:3px}
+button.b.alt{background:var(--gold);color:#222}
+input,select{font:inherit;padding:9px;border:1px solid #bbb;border-radius:10px;width:100%;margin:4px 0;background:#fff}
+.row{display:flex;gap:6px;align-items:center}.row>*{flex:1}
+.big{width:200px;height:200px;border-radius:50%;border:8px solid var(--gold);background:var(--g);color:#fff;font-size:56px;display:block;margin:14px auto}
+.zk{font-size:22px;text-align:center;color:var(--g);min-height:60px}
+.dua{border-right:4px solid var(--gold);padding-right:10px;margin:8px 0}
+#pg{width:100%;transform-origin:top right}
+#pgbox{overflow:auto;max-height:68vh;background:#fff;border-radius:10px;text-align:center}
+.sub button{flex:1}.item{padding:8px;border-bottom:1px solid #eee}
+</style></head><body>
+<header>🌙 صدقة جارية 🌙</header>
+
+<section id="s0" class="on">
+<img class="photo" src="img/parents.jpg" alt="">
+<div class="card" style="text-align:center"><h2>صدقة جارية</h2>
+هذا العمل صدقة جارية عن والدينا <b>أبي عمر وأم عمر العماوي</b>،<br>وعن والديهما وأبنائهما وبناتهما وأزواجهم وزوجاتهم وأولادهم وذريتهم إلى يوم القيامة.<br>
+<i>«إذا مات ابن آدم انقطع عمله إلا من ثلاث: صدقة جارية، أو علم ينتفع به، أو ولد صالح يدعو له»</i></div>
+<div class="card"><h2>أدعية للأموات</h2><div id="d-dead"></div></div>
+<div class="card"><h2>أدعية للأحياء</h2><div id="d-live"></div></div>
+<div class="card"><h2>أذكار</h2><div id="d-adhk"></div></div>
+</section>
+
+<section id="s1">
+<div class="card"><div class="zk" id="t-name"></div>
+<div style="text-align:center">الهدف: <span id="t-target"></span> — الذكر <span id="t-idx"></span>/<span id="t-n"></span></div>
+<button class="big" id="t-btn">0</button>
+<div style="text-align:center"><button class="b alt" id="t-reset">تصفير</button><button class="b alt" id="t-skip">التالي ⏭</button></div></div>
+<div class="card"><h2>إضافة تسبيحة</h2>
+<input id="t-new" placeholder="نص الذكر"><input id="t-cnt" type="number" min="1" placeholder="عدد التسبيحات">
+<button class="b" id="t-add">إضافة</button><div id="t-list"></div></div>
+</section>
+
+<section id="s2">
+<div class="card"><h2>الأذكار الناطقة</h2>
+<select id="v-zk"></select>
+<input id="v-custom" placeholder="أو اكتب ذكراً مخصصاً">
+<div class="row"><select id="v-int">
+<option value="60">كل دقيقة</option><option value="300">كل 5 دقائق</option><option value="600">كل 10 دقائق</option><option value="900">كل 15 دقيقة</option><option value="1800">كل 30 دقيقة</option><option value="3600">كل ساعة</option><option value="7200">كل ساعتين</option></select>
+<input id="v-min" type="number" min="1" placeholder="أو دقائق مخصصة"></div>
+<div class="zk" id="v-count">--:--</div>
+<div style="text-align:center"><button class="b" id="v-go">▶ ابدأ</button><button class="b alt" id="v-stop">■ إيقاف</button><button class="b alt" id="v-test">🔊 تجربة</button></div>
+<p style="font-size:13px">يعمل مع بقاء التطبيق مفتوحاً. يلزم تثبيت صوت عربي (ذكر) في إعدادات النظام للنطق الأفضل.</p></div>
+</section>
+
+<section id="s3">
+<div class="row sub"><button class="b" id="m-l">🎧 استماع</button><button class="b alt" id="m-r">📖 قراءة</button></div>
+<div class="card"><div class="row"><input id="q" placeholder="ابحث عن سورة"><button class="b" id="mic" style="flex:0 0 60px">🎤</button></div>
+<select id="sur"></select></div>
+<div id="q-l" class="card"><select id="rec"></select><audio id="au" controls style="width:100%"></audio>
+<div style="text-align:center"><button class="b" id="pv">⏮ السابقة</button><button class="b" id="nx">التالية ⏭</button></div></div>
+<div id="q-r" class="card" style="display:none">
+<div style="text-align:center"><button class="b" id="zi">＋</button><button class="b" id="zo">－</button><button class="b alt" id="pp">▶ السابقة</button><button class="b alt" id="np">التالية ◀</button></div>
+<div style="text-align:center">صفحة <input id="pn" type="number" min="1" max="604" value="1" style="width:90px;display:inline-block"></div>
+<div id="pgbox"><img id="pg" alt=""></div></div>
+</section>
+
+<nav><button class="on" data-t="0">🕌<br>صدقة جارية</button><button data-t="1">📿<br>المسبحة</button><button data-t="2">🔊<br>أذكار ناطقة</button><button data-t="3">📖<br>القرآن</button></nav>
+
+<script src="app.js"></script></body></html>
