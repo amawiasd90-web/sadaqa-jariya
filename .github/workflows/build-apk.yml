@@ -127,6 +127,7 @@ jobs:
             convert /tmp/sq.png -resize ${s}x${s} $R/mipmap-$1/ic_launcher.png
             convert /tmp/sq.png -resize ${s}x${s} \( -size ${s}x${s} xc:none -fill white -draw "circle $((s/2)),$((s/2)) $((s/2)),0" \) -compose DstIn -composite $R/mipmap-$1/ic_launcher_round.png
           done
+          bash native/extra-setup.sh
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
