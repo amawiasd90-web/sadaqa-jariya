@@ -1,0 +1,126 @@
+package org.sadaqa.jariya.amawi;
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Locale;
+@CapacitorPlugin(name = "Dhikr")
+public class DhikrPlugin extends Plugin {
+  private TextToSpeech tts;
+  private boolean ready = false;
+  @Override public void load() {
+    tts = new TextToSpeech(getContext(), s -> { ready = (s == TextToSpeech.SUCCESS); });
+  }
+  @PluginMethod public void start(PluginCall c) {
+    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(getContext(), Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+      ActivityCompat.requestPermissions(getActivity(), new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+    }
+    try {
+      android.content.SharedPreferences sp = getContext().getSharedPreferences("sadaqa", 0);
+      android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(android.content.Context.POWER_SERVICE);
+      if (!sp.getBoolean("batAsked", false) && Build.VERSION.SDK_INT >= 23 && !pm.isIgnoringBatteryOptimizations(getContext().getPackageName())) {
+        sp.edit().putBoolean("batAsked", true).apply();
+        Intent b = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+        b.setData(android.net.Uri.parse("package:" + getContext().getPackageName()));
+        getActivity().startActivity(b);
+      }
+    } catch (Exception e) { }
+    Intent i = new Intent(getContext(), DhikrService.class);
+    i.putExtra("text", c.getString("text", ""));
+    i.putExtra("voice", c.getString("voice", ""));
+    i.putExtra("ms", c.getInt("seconds", 60) * 1000L);
+    ContextCompat.startForegroundService(getContext(), i);
+    c.resolve();
+  }
+  @PluginMethod public void stop(PluginCall c) {
+    getContext().stopService(new Intent(getContext(), DhikrService.class));
+    c.resolve();
+  }
+  @PluginMethod public void getVoices(PluginCall c) {
+    JSArray arr = new JSArray();
+    try {
+      if (ready) for (Voice v : tts.getVoices()) {
+        if (v.getLocale().getLanguage().equals("ar")) {
+          JSObject o = new JSObject();
+          o.put("name", v.getName());
+          arr.put(o);
+        }
+      }
+    } catch (Exception e) { }
+    JSObject r = new JSObject();
+    r.put("voices", arr);
+    c.resolve(r);
+  }
+  @PluginMethod public void speak(PluginCall c) {
+    if (ready) {
+      tts.setLanguage(new Locale("ar"));
+      tts.setPitch(0.85f);
+      tts.setSpeechRate(0.85f);
+      String vn = c.getString("voice", "");
+      try { if (!vn.isEmpty()) for (Voice v : tts.getVoices()) { if (v.getName().equals(vn)) tts.setVoice(v); } } catch (Exception e) { }
+      tts.speak(c.getString("text", ""), TextToSpeech.QUEUE_FLUSH, null, "t");
+    }
+    c.resolve();
+  }
+  @PluginMethod public void download(PluginCall c) {
+    final String u = c.getString("url", "");
+    final String p = c.getString("path", "");
+    if (u.isEmpty() || p.isEmpty() || p.contains("..")) { c.reject("bad args"); return; }
+    new Thread(() -> {
+      HttpURLConnection con = null;
+      try {
+        File f = new File(getContext().getFilesDir(), p);
+        f.getParentFile().mkdirs();
+        File tmp = new File(f.getPath() + ".part");
+        con = (HttpURLConnection) new URL(u).openConnection();
+        con.setInstanceFollowRedirects(true);
+        con.setConnectTimeout(20000);
+        con.setReadTimeout(30000);
+        con.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
+        con.setRequestProperty("Referer", u.substring(0, u.indexOf('/', 8) + 1));
+        con.setRequestProperty("Accept", "*/*");
+        int code = con.getResponseCode();
+        if (code != 200) throw new Exception("HTTP " + code);
+        InputStream in = con.getInputStream();
+        FileOutputStream out = new FileOutputStream(tmp);
+        byte[] buf = new byte[65536];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        out.close();
+        in.close();
+        if (tmp.length() < 1000) throw new Exception("empty file");
+        if (f.exists()) f.delete();
+        if (!tmp.renameTo(f)) throw new Exception("rename failed");
+        JSObject r = new JSObject();
+        r.put("path", f.getAbsolutePath());
+        c.resolve(r);
+      } catch (Exception e) {
+        c.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+      } finally {
+        if (con != null) con.disconnect();
+      }
+    }).start();
+  }
+  @PluginMethod public void local(PluginCall c) {
+    File f = new File(getContext().getFilesDir(), c.getString("path", ""));
+    JSObject r = new JSObject();
+    r.put("exists", f.exists() && f.length() > 1000);
+    r.put("path", f.getAbsolutePath());
+    c.resolve(r);
+  }
+      }
