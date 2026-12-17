@@ -1,7 +1,7 @@
 (function(){
 const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
 const plug=n=>{try{return P()[n]||Capacitor.registerPlugin(n)}catch(e){return null}};
-const DH=NATIVE?plug('Dhikr'):null,FS=NATIVE?plug('Filesystem'):null;
+const DH=NATIVE?plug('Dhikr'):null;
 let dl=ls.get('dl',{pages:{},aud:{}});const sv=()=>ls.set('dl',dl);
 
 // ===== الأذكار الناطقة في الخلفية + اختيار الصوت =====
@@ -23,8 +23,8 @@ $('v-test').onclick=()=>{if(DH)DH.speak({text:vtext(),voice:$('x-voice').value})
 const rn=r=>Object.keys(REC)[r],rk=()=>$('rec').selectedIndex;
 const ak=(r,n)=>r+'/'+n,ap=(r,n)=>'quran/audio/r'+r+'/'+p3(n)+'.mp3',pp=p=>'quran/pages/'+p3(p)+'.png';
 const aurl=(r,n)=>REC[rn(r)]+p3(n)+'.mp3',purl=p=>'https://quran.ksu.edu.sa/png_big/'+p3(p)+'.png';
-const loc=async path=>Capacitor.convertFileSrc((await FS.getUri({path,directory:'DATA'})).uri);
-const get=(url,path)=>FS.downloadFile({url,path,directory:'DATA',recursive:true});
+const loc=async path=>{const r=await DH.local({path});if(!r.exists)throw new Error('missing');return Capacitor.convertFileSrc('file://'+r.path)};
+const get=(url,path)=>DH.download({url,path});
 window.play=async function(){const r=rk();let src=aurl(r,cs);
  if(NATIVE&&dl.aud[ak(r,cs)])try{src=await loc(ap(r,cs))}catch(e){}
  const a=$('au');a.src=src;a.play().catch(()=>{});};
@@ -35,10 +35,10 @@ window.showPage=async function(p){p=Math.min(604,Math.max(1,p));$('pn').value=p;
 if(NATIVE){
  $('s3').insertAdjacentHTML('beforeend','<div class="card"><h2>التحميل للعمل بدون إنترنت</h2><button class="b" id="x-a1">⬇ تحميل السورة الحالية (صوت)</button><button class="b" id="x-a2">⬇ تحميل كل السور للقارئ المختار</button><button class="b" id="x-p">⬇ تحميل صفحات المصحف (604)</button><button class="b alt" id="x-c">إلغاء</button><div id="x-st" style="margin-top:8px"></div></div>');
  let stop=false;const st=t=>$('x-st').textContent=t;
- async function pool(items,fn,n){let i=0,done=0,fail=0;stop=false;if(!items.length){st('✓ كل شيء محمّل مسبقاً');return}
-  const run=async()=>{while(i<items.length&&!stop){const it=items[i++];try{await fn(it)}catch(e){fail++}done++;st(done+'/'+items.length+(fail?' (فشل '+fail+')':''))}};
+ async function pool(items,fn,n){let i=0,done=0,fail=0,last='';stop=false;if(!items.length){st('✓ كل شيء محمّل مسبقاً');return}
+  const run=async()=>{while(i<items.length&&!stop){const it=items[i++];try{await fn(it)}catch(e){fail++;last=String((e&&e.message)||e).slice(0,80)}done++;st(done+'/'+items.length+(fail?' (فشل '+fail+': '+last+')':''))}};
   await Promise.all(Array.from({length:n},run));
-  st(stop?'تم الإيقاف':(fail?'انتهى مع '+fail+' إخفاق، أعد المحاولة':'✓ اكتمل التحميل'));}
+  st(stop?'تم الإيقاف':(fail?'انتهى مع '+fail+' إخفاق ('+last+')، أعد المحاولة':'✓ اكتمل التحميل'));}
  const dA=r=>async n=>{await get(aurl(r,n),ap(r,n));dl.aud[ak(r,n)]=1;sv()};
  $('x-a1').onclick=()=>pool([cs],dA(rk()),1);
  $('x-a2').onclick=()=>{if(!confirm('حجم القارئ كاملاً قد يتجاوز 1 جيجابايت. متابعة؟'))return;const r=rk();
