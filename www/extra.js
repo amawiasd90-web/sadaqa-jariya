@@ -43,7 +43,8 @@ if(NATIVE){
  $('x-a1').onclick=()=>pool([cs],dA(rk()),1);
  $('x-a2').onclick=()=>{if(!confirm('حجم القارئ كاملاً قد يتجاوز 1 جيجابايت. متابعة؟'))return;const r=rk();
   pool(Array.from({length:114},(_,i)=>i+1).filter(n=>!dl.aud[ak(r,n)]),dA(r),2)};
- $('x-p').onclick=()=>pool(Array.from({length:604},(_,i)=>i+1).filter(p=>!dl.pages[p]),async p=>{await get(purl(p),pp(p));dl.pages[p]=1;sv()},3);
+ $('x-p').onclick=()=>{if(!confirm('حجم صفحات المصحف نحو 240 ميغابايت، يفضّل الاتصال بشبكة Wi-Fi. متابعة؟'))return;
+  pool(Array.from({length:604},(_,i)=>i+1).filter(p=>!dl.pages[p]),async p=>{await get('https://raw.githubusercontent.com/GovarJabbar/Quran-PNG/b189391148dfb4d7b44e7de40fe2cf942e7c84ac/'+p3(p)+'.png',pp(p));dl.pages[p]=1;sv()},3)};
  $('x-c').onclick=()=>{stop=true};
 }
 })();
