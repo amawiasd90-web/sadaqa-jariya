@@ -31,7 +31,7 @@ window.play=async function(){const r=rk();let src=aurl(r,cs);
 $('rec').onchange=window.play;
 window.showPage=async function(p){p=Math.min(604,Math.max(1,p));$('pn').value=p;ls.set('pg',p);let src=purl(p);
  if(NATIVE&&dl.pages[p])try{src=await loc(pp(p))}catch(e){}
- $('pg').src=src;};
+ $('pg').src=src;$('pgbox').scrollTop=0;};
 if(NATIVE){
  $('s3').insertAdjacentHTML('beforeend','<div class="card"><h2>التحميل للعمل بدون إنترنت</h2><button class="b" id="x-a1">⬇ تحميل السورة الحالية (صوت)</button><button class="b" id="x-a2">⬇ تحميل كل السور للقارئ المختار</button><button class="b" id="x-p">⬇ تحميل صفحات المصحف (604)</button><button class="b alt" id="x-c">إلغاء</button><div id="x-st" style="margin-top:8px"></div></div>');
  let stop=false;const st=t=>$('x-st').textContent=t;
@@ -47,4 +47,29 @@ if(NATIVE){
   pool(Array.from({length:604},(_,i)=>i+1).filter(p=>!dl.pages[p]),async p=>{await get('https://raw.githubusercontent.com/GovarJabbar/Quran-PNG/b189391148dfb4d7b44e7de40fe2cf942e7c84ac/'+p3(p)+'.png',pp(p));dl.pages[p]=1;sv()},3)};
  $('x-c').onclick=()=>{stop=true};
 }
+
+// ===== القراءة: علامات الحفظ + ملاءمة العرض للشاشة =====
+document.head.insertAdjacentHTML('beforeend','<style>#s3.reading{padding:4px}#s3.reading #q-r{padding:6px;margin:4px 0}#pg{display:block;margin:0 auto;max-width:100%}.bm-i{display:flex;align-items:center;gap:6px;padding:8px;border-bottom:1px solid #eee}.bm-i span{flex:1}</style>');
+const box=$('pgbox');Object.assign(box.style,{overflowX:'hidden',overflowY:'auto',maxHeight:'80vh',touchAction:'pan-y'});
+box.insertAdjacentHTML('beforebegin','<div id="x-zs" style="text-align:center;font-size:13px;margin:4px 0"></div>');
+$('q-r').insertAdjacentHTML('afterbegin','<div style="text-align:center"><button class="b" id="x-bs">🔖 حفظ علامة هنا</button><button class="b alt" id="x-bc">▶ متابعة القراءة</button><button class="b alt" id="x-bl">📚 علاماتي</button></div><div id="x-bm" style="display:none;max-height:35vh;overflow:auto"></div>');
+let zz=ls.get('zz',1);
+const msg=t=>{$('x-zs').textContent=t};
+function applyZoom(){zz=Math.min(1,Math.max(.5,zz));$('pg').style.width=Math.round(zz*100)+'%';ls.set('zz',zz);msg('الحجم '+Math.round(zz*100)+'%'+(zz>=1?' (أكبر حجم يناسب عرض الشاشة)':''));}
+$('zi').onclick=()=>{zz=Math.round((zz+.1)*10)/10;applyZoom();};
+$('zo').onclick=()=>{zz=Math.round((zz-.1)*10)/10;applyZoom();};
+const mr=$('m-r').onclick,ml=$('m-l').onclick;
+$('m-r').onclick=()=>{mr();$('s3').classList.add('reading');applyZoom();};
+$('m-l').onclick=()=>{ml();$('s3').classList.remove('reading');};
+const bmGet=()=>ls.get('bm',[]);
+const surOf=p=>{let s=0;for(let i=0;i<114;i++)if(PG[i]<=p)s=i;return N[s]};
+const cur=()=>Math.min(604,Math.max(1,+$('pn').value||1));
+function go(p){showPage(p);box.scrollTop=0;}
+function bmList(){const a=bmGet().sort((x,y)=>y.t-x.t);
+ $('x-bm').innerHTML=a.length?a.map(b=>'<div class="bm-i"><span>🔖 سورة '+surOf(b.p)+' — صفحة '+b.p+'</span><button class="b" data-g="'+b.p+'">فتح</button><button class="b alt" data-d="'+b.p+'">حذف</button></div>').join(''):'<div style="padding:8px">لا توجد علامات محفوظة</div>';}
+$('x-bs').onclick=()=>{const p=cur();let a=bmGet().filter(b=>b.p!==p);a.push({p:p,t:Date.now()});if(a.length>30)a=a.slice(-30);ls.set('bm',a);msg('✓ حُفظت علامة: سورة '+surOf(p)+' — صفحة '+p);bmList();};
+$('x-bc').onclick=()=>{const a=bmGet();if(!a.length){msg('لا توجد علامة محفوظة بعد');return}const b=a.reduce((x,y)=>y.t>x.t?y:x);go(b.p);msg('تابع القراءة من: سورة '+surOf(b.p)+' — صفحة '+b.p);};
+$('x-bl').onclick=()=>{const v=$('x-bm');v.style.display=v.style.display==='none'?'block':'none';bmList();};
+$('x-bm').onclick=e=>{const t=e.target;if(t.dataset.g)go(+t.dataset.g);if(t.dataset.d){ls.set('bm',bmGet().filter(b=>b.p!==+t.dataset.d));bmList();}};
+applyZoom();
 })();
