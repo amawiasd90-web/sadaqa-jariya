@@ -123,4 +123,20 @@ public class DhikrPlugin extends Plugin {
     r.put("path", f.getAbsolutePath());
     c.resolve(r);
   }
-      }
+  @PluginMethod public void immersive(PluginCall c) {
+    final boolean on = Boolean.TRUE.equals(c.getBoolean("on", false));
+    getActivity().runOnUiThread(() -> {
+      try {
+        android.view.Window w = getActivity().getWindow();
+        androidx.core.view.WindowInsetsControllerCompat ic = androidx.core.view.WindowCompat.getInsetsController(w, w.getDecorView());
+        if (on) {
+          ic.setSystemBarsBehavior(androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+          ic.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        } else {
+          ic.show(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        }
+      } catch (Exception e) { }
+    });
+    c.resolve();
+  }
+}
