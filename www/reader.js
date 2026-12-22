@@ -16,13 +16,13 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 'html.dark #pgbox{background:#1b2723}html.dark button.b.alt{background:#a98a3d;color:#111}'+
 '#rd{position:fixed;inset:0;z-index:1000;background:var(--bg);display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}'+
 '#rd.on{display:block}#rd-stage{position:absolute;inset:0;overflow:hidden}'+
-'#rd-book{position:absolute;perspective:1600px}'+
+'#rd-book{position:absolute}#rd-book.fl{perspective:1600px}'+
 '.rd-im{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none;background:#fff}'+
-'html.dark .rd-im{filter:invert(1) hue-rotate(180deg) brightness(.92);background:#000}'+
+'#rd.pgd .rd-im{filter:invert(1) hue-rotate(180deg) brightness(.9)}#rd.pgd #rd-back{background:#1d2622}'+
 '#rd-under{visibility:hidden}#rd-shade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}'+
-'#rd-flip{position:absolute;inset:0;transform-origin:100% 50%;transform-style:preserve-3d;will-change:transform}'+
+'#rd-flip{position:absolute;inset:0;transform-origin:100% 50%}#rd-flip.fl{transform-style:preserve-3d;will-change:transform}'+
 '#rd-front{backface-visibility:hidden;-webkit-backface-visibility:hidden}'+
-'#rd-back{position:absolute;inset:0;background:#e9dfc4;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg)}html.dark #rd-back{background:#1d2622}'+
+'#rd-back{position:absolute;inset:0;background:#e9dfc4;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:rotateY(180deg)}'+
 '#rd-fs{position:absolute;inset:0;background:linear-gradient(to left,rgba(0,0,0,.5),rgba(0,0,0,0));opacity:0;pointer-events:none;backface-visibility:hidden;-webkit-backface-visibility:hidden}'+
 '.rd-bar{position:absolute;left:0;right:0;top:0;display:flex;gap:6px;align-items:center;padding:8px;padding-top:calc(8px + env(safe-area-inset-top,0px));background:rgba(15,92,74,.96);color:#fff;transition:transform .2s;z-index:3}'+
 '.rd-bar.hide{transform:translateY(-120%)}.rd-bar button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-size:16px}'+
@@ -32,21 +32,26 @@ document.head.insertAdjacentHTML('beforeend','<style>'+
 '#rd-sheet.on{display:flex}.rd-sh{display:flex;align-items:center;gap:8px;padding:10px 14px}.rd-sh b{flex:1}#rd-shc{overflow:auto;padding:0 12px 16px}'+
 '.bm-r{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid #8884}.bm-r span{flex:1}'+
 '</style>');
+document.head.insertAdjacentHTML('beforeend','<meta name="color-scheme" content="light dark">');
 const root=document.documentElement;
 document.querySelector('header').style.position='relative';
 document.querySelector('header').insertAdjacentHTML('beforeend','<button id="th-btn" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:22px;color:#fff"></button>');
 let th=ls.get('th','auto');
 const mq=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
-function applyTheme(){const dark=th==='dark'||(th==='auto'&&!!(mq&&mq.matches));root.classList.toggle('dark',dark);R('th-btn').textContent=th==='auto'?'🌓':(th==='dark'?'🌙':'☀️');}
+function applyTheme(){const dark=th==='dark'||(th==='auto'&&!!(mq&&mq.matches));root.classList.toggle('dark',dark);R('th-btn').textContent=th==='auto'?'🌓':(th==='dark'?'🌙':'☀️');applyPm();}
 R('th-btn').onclick=()=>{th=th==='auto'?'dark':(th==='dark'?'light':'auto');ls.set('th',th);applyTheme();};
 if(mq&&mq.addEventListener)mq.addEventListener('change',applyTheme);
 applyTheme();
 
 // ===== القارئ بملء الشاشة =====
 document.body.insertAdjacentHTML('beforeend','<div id="rd"><div id="rd-stage"><div id="rd-book"><img id="rd-under" class="rd-im" alt=""><div id="rd-shade"></div><div id="rd-flip"><img id="rd-front" class="rd-im" alt=""><div id="rd-fs"></div><div id="rd-back"></div></div></div></div>'+
-'<div id="rd-top" class="rd-bar hide"><button id="rd-x">✕</button><span id="rd-t" style="flex:1;text-align:center"></span><button id="rd-b">🔖</button><button id="rd-f">📖</button></div>'+
+'<div id="rd-top" class="rd-bar hide"><button id="rd-x">✕</button><span id="rd-t" style="flex:1;text-align:center"></span><button id="rd-m">🌓</button><button id="rd-b">🔖</button><button id="rd-f">📖</button></div>'+
 '<div id="rd-chip"></div><div id="rd-toast"></div>'+
 '<div id="rd-sheet"><div class="rd-sh"><b id="rd-sht"></b><button class="b alt" id="rd-shx">✕</button></div><div id="rd-shc"></div></div></div>');
+let pm=ls.get('pm','auto');
+function applyPm(){const rd=R('rd');if(!rd)return;const d=pm==='dark'||(pm==='auto'&&root.classList.contains('dark'));rd.classList.toggle('pgd',d);R('rd-m').textContent=pm==='auto'?'🌓':(pm==='dark'?'🌙':'☀️');}
+R('rd-m').onclick=()=>{pm=pm==='auto'?'light':(pm==='light'?'dark':'auto');ls.set('pm',pm);applyPm();toast(pm==='auto'?'الصفحة: تتبع مظهر التطبيق':(pm==='dark'?'الصفحة: ليلية (خلفية داكنة)':'الصفحة: عادية (خلفية فاتحة)'));};
+applyPm();
 const surOf=p=>{let s=0;for(let i=0;i<114;i++)if(PG[i]<=p)s=i;return N[s]};
 const bmGet=()=>ls.get('bm',[]);
 let cur=1,barOn=false,sheet='',toastT=null,chipT=null,ar=2600/4206,bw=0,busy=false;
@@ -68,18 +73,19 @@ function toast(t,ms){const e=R('rd-toast');e.textContent=t;e.classList.add('on')
 function bar(on){barOn=on;R('rd-top').classList.toggle('hide',!on);}
 function chipHide(){R('rd-chip').style.display='none';clearTimeout(chipT);}
 function setAngle(a){flip.style.transform='rotateY('+a+'deg)';const s=Math.sin(a*Math.PI/180);shade.style.opacity=(.38*s).toFixed(3);fsh.style.opacity=(.6*s).toFixed(3);}
+function flipOn(on){noAnim();if(on){flip.classList.add('fl');book.classList.add('fl');}else{flip.style.transform='none';shade.style.opacity=0;fsh.style.opacity=0;flip.classList.remove('fl');book.classList.remove('fl');}}
 function noAnim(){flip.style.transition='none';shade.style.transition='none';fsh.style.transition='none';}
 function anim(){flip.style.transition='transform .34s cubic-bezier(.25,.7,.3,1)';shade.style.transition='opacity .34s';fsh.style.transition='opacity .34s';}
 function setCur(p){cur=p;$('pn').value=p;ls.set('pg',p);R('rd-t').textContent='سورة '+surOf(p)+' — صفحة '+p;if(sheet==='tf')renderTf();}
 function preload(){const n=cur+1;if(n>604){under.removeAttribute('src');return;}srcFor(n).then(s=>{SRC[n]=s;if(!mode&&!busy)under.src=s;});}
 async function goPage(p){
- p=Math.min(604,Math.max(1,p));setCur(p);noAnim();setAngle(0);under.style.visibility='hidden';
+ p=Math.min(604,Math.max(1,p));setCur(p);flipOn(false);under.style.visibility='hidden';
  const s=await srcFor(p);SRC[p]=s;front.src=s;await dec(front);preload();
 }
 // ---- التقليب
 let mode=null;
 function setup(m){
- mode=m;under.style.visibility='visible';noAnim();
+ mode=m;under.style.visibility='visible';flipOn(true);
  if(m==='next'){under.src=srcNow(cur+1);setAngle(0);}
  else{under.src=front.src||srcNow(cur);front.src=srcNow(cur-1);setAngle(180);}
 }
@@ -88,11 +94,11 @@ async function settle(target){anim();setAngle(target);await wait(360);}
 async function finish(commit){
  busy=true;const m=mode;
  if(m==='next'){
-  if(commit){await settle(180);const n=cur+1;setCur(n);noAnim();front.src=srcNow(n);await dec(front);setAngle(0);under.style.visibility='hidden';}
-  else{await settle(0);under.style.visibility='hidden';}
+  if(commit){await settle(180);const n=cur+1;setCur(n);noAnim();front.src=srcNow(n);await dec(front);flipOn(false);under.style.visibility='hidden';}
+  else{await settle(0);flipOn(false);under.style.visibility='hidden';}
  }else if(m==='prev'){
-  if(commit){await settle(0);setCur(cur-1);under.style.visibility='hidden';}
-  else{await settle(180);noAnim();front.src=under.src;await dec(front);setAngle(0);under.style.visibility='hidden';}
+  if(commit){await settle(0);setCur(cur-1);flipOn(false);under.style.visibility='hidden';}
+  else{await settle(180);noAnim();front.src=under.src;await dec(front);flipOn(false);under.style.visibility='hidden';}
  }
  mode=null;busy=false;preload();
  srcFor(cur-1>0?cur-1:1).then(s=>{SRC[cur-1]=s;});
