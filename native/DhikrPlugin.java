@@ -8,21 +8,26 @@ import android.speech.tts.Voice;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Locale;
-@CapacitorPlugin(name = "Dhikr")
+@CapacitorPlugin(name = "Dhikr", permissions = { @Permission(alias = "mic", strings = { Manifest.permission.RECORD_AUDIO }) })
 public class DhikrPlugin extends Plugin {
   private TextToSpeech tts;
   private boolean ready = false;
+  private android.media.MediaRecorder rec;
+  private File recFile;
   @Override public void load() {
     tts = new TextToSpeech(getContext(), s -> { ready = (s == TextToSpeech.SUCCESS); });
   }
@@ -138,5 +143,70 @@ public class DhikrPlugin extends Plugin {
       } catch (Exception e) { }
     });
     c.resolve();
+  }
+  @PluginMethod public void recStart(PluginCall c) {
+    if (getPermissionState("mic") != PermissionState.GRANTED) { requestPermissionForAlias("mic", c, "micCb"); return; }
+    doRecStart(c);
+  }
+  @PermissionCallback private void micCb(PluginCall c) {
+    if (getPermissionState("mic") == PermissionState.GRANTED) doRecStart(c); else c.reject("no_permission");
+  }
+  private void doRecStart(PluginCall c) {
+    String p = c.getString("path", "");
+    if (p.isEmpty() || p.contains("..")) { c.reject("bad path"); return; }
+    try {
+      killRec();
+      File f = new File(getContext().getFilesDir(), p);
+      f.getParentFile().mkdirs();
+      android.media.MediaRecorder r = Build.VERSION.SDK_INT >= 31 ? new android.media.MediaRecorder(getContext()) : new android.media.MediaRecorder();
+      r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+      r.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
+      r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+      r.setAudioEncodingBitRate(96000);
+      r.setAudioSamplingRate(44100);
+      r.setOutputFile(f.getAbsolutePath());
+      r.prepare();
+      r.start();
+      rec = r;
+      recFile = f;
+      c.resolve();
+    } catch (Exception e) {
+      killRec();
+      c.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+    }
+  }
+  private void killRec() {
+    if (rec != null) {
+      try { rec.stop(); } catch (Exception e) { }
+      try { rec.release(); } catch (Exception e) { }
+      rec = null;
+    }
+  }
+  @PluginMethod public void recStop(PluginCall c) {
+    boolean ok = true;
+    if (rec != null) {
+      try { rec.stop(); } catch (Exception e) { ok = false; }
+      try { rec.release(); } catch (Exception e) { }
+      rec = null;
+    }
+    boolean ex = ok && recFile != null && recFile.exists() && recFile.length() > 1000;
+    if (!ex && recFile != null && recFile.exists()) recFile.delete();
+    JSObject r = new JSObject();
+    r.put("exists", ex);
+    r.put("path", recFile == null ? "" : recFile.getAbsolutePath());
+    c.resolve(r);
+  }
+  @PluginMethod public void deleteFile(PluginCall c) {
+    String p = c.getString("path", "");
+    if (p.isEmpty() || p.contains("..")) { c.reject("bad path"); return; }
+    File f = new File(getContext().getFilesDir(), p);
+    boolean ok = !f.exists() || f.delete();
+    JSObject r = new JSObject();
+    r.put("deleted", ok);
+    c.resolve(r);
+  }
+  @Override protected void handleOnDestroy() {
+    killRec();
+    super.handleOnDestroy();
   }
 }
