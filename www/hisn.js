@@ -1,64 +1,108 @@
 (function(){
-const H=id=>document.getElementById(id);
+const Z=id=>document.getElementById(id);
 const NAT=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
 const DHP=()=>{try{return NAT?(P().Dhikr||Capacitor.registerPlugin('Dhikr')):null}catch(e){return null}};
-const SHA='93dc3fc489e4291da8816265920b3cb7e2c3b569';
-const aurl=f=>'https://raw.githubusercontent.com/rn0x/Adhkar-json/'+SHA+'/audio/'+f+'.mp3';
-const strip=s=>String(s).replace(/[\u064B-\u0652\u0670\u0640]/g,'');
-const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-let D=[],cfg=ls.get('hs',{on:true,cat:0,item:0}),tAud=null;
-const card=$('s2').querySelector('.card');
-card.querySelector('h2').insertAdjacentHTML('afterend','<div id="hs-box"><label style="display:block;margin:6px 0"><input type="checkbox" id="hs-on" style="width:auto"> 🎙 صوت بشري (تسجيلات حصن المسلم)</label>'+
- '<div id="hs-sel"><select id="hs-cat"></select><select id="hs-item"></select><div id="hs-txt" class="tf" style="max-height:150px;overflow:auto;font-size:17px;line-height:2"></div><div id="hs-st" style="min-height:22px;font-size:14px"></div></div></div>');
-const tts=[$('v-zk'),$('v-custom'),card.querySelector('h3'),$('x-voice'),$('x-vr').parentElement,$('x-vr').parentElement.nextElementSibling];
-H('hs-on').checked=cfg.on!==false;
-const sv=()=>ls.set('hs',cfg);
-function applyMode(){const on=H('hs-on').checked;tts.forEach(e=>{if(e)e.style.display=on?'none':'';});H('hs-sel').style.display=on?'block':'none';}
-const cur=()=>{const c=D[cfg.cat];return c?c.a[cfg.item]:null;};
-function fillItems(){
- const c=D[cfg.cat];if(!c)return;if(cfg.item>=c.a.length)cfg.item=0;
- H('hs-item').innerHTML=c.a.map((it,k)=>'<option value="'+k+'">'+(k+1)+'. '+esc(strip(it.t).slice(0,48))+'…'+(it.n>1?' ('+it.n+')':'')+'</option>').join('');
- H('hs-item').value=cfg.item;showText();}
-function showText(){const it=cur();H('hs-txt').textContent=it?it.t:'';H('hs-st').textContent='';}
-function fillCats(){H('hs-cat').innerHTML=D.map((c,i)=>'<option value="'+i+'">'+esc(c.c)+'</option>').join('');if(cfg.cat>=D.length)cfg.cat=0;H('hs-cat').value=cfg.cat;fillItems();}
-H('hs-on').onchange=()=>{cfg.on=H('hs-on').checked;sv();applyMode();};
-H('hs-cat').onchange=()=>{cfg.cat=+H('hs-cat').value;cfg.item=0;sv();fillItems();};
-H('hs-item').onchange=()=>{cfg.item=+H('hs-item').value;sv();showText();};
-applyMode();
-fetch('adhkar.json').then(r=>r.json()).then(j=>{D=j;fillCats();}).catch(()=>{H('hs-st').textContent='تعذر تحميل قائمة الأذكار';});
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const BASE=['سُبْحَانَ اللَّهِ','الْحَمْدُ لِلَّهِ','لَا إِلَهَ إِلَّا اللَّهُ','اللَّهُ أَكْبَرُ','لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ','حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ','حَسْبُنَا اللَّهُ سَيُؤْتِينَا اللَّهُ مِنْ فَضْلِهِ إِنَّا إِلَى رَبِّنَا رَاغِبُونَ','صَلِّ عَلَى مُحَمَّدٍ','اللَّهُمَّ صَلِّ وَسَلِّمْ وَبَارِكْ عَلَى سَيِّدِنَا مُحَمَّدٍ'];
+let mine=ls.get('zk2',[]),recs=ls.get('zkrec',{});
+const sel=Z('v-zk'),inp=Z('v-custom');
+const hid=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))>>>0;return h.toString(16);};
+const curT=()=>vtext();
+inp.placeholder='اكتب أي ذكر هنا (يُنطق مباشرة، أو أضفه لقائمتك)';
+inp.insertAdjacentHTML('afterend','<div style="text-align:center"><button class="b alt" id="zk-add">➕ أضف إلى قائمتي</button><button class="b alt" id="zk-del">🗑 احذف المحدد من قائمتي</button></div><div id="zk-msg" style="min-height:22px;font-size:14px"></div>'+
+ '<div class="tf" id="rc-box" style="margin:10px 0"><b>🎙 صوتي أنا</b><div id="rc-st" style="margin:6px 0"></div>'+
+ '<div style="text-align:center"><button class="b" id="rc-rec">⏺ سجّل</button><button class="b alt" id="rc-play">▶ اسمع</button><button class="b alt" id="rc-del">🗑 احذف التسجيل</button></div>'+
+ '<label style="display:block;margin-top:6px"><input type="checkbox" id="rc-use" style="width:auto"> استعمل تسجيلي عند توفره (بدل صوت الهاتف)</label>'+
+ '<p style="font-size:13px;margin:6px 0 0">اضغط ⏺ وانطق الذكر مرة واحدة بصوت واضح، ثم ⏹ للإيقاف (الحد الأقصى 30 ثانية). يمكن أن يسجّله أحد والديك أو أي شخص.</p></div>');
+const msg=t=>{Z('zk-msg').textContent=t;};
+const st=t=>{Z('rc-st').textContent=t;};
+function fill(keep){
+ sel.innerHTML=BASE.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('')+
+  (mine.length?'<optgroup label="أذكاري">'+mine.map(t=>'<option value="'+esc(t)+'">'+esc(t)+'</option>').join('')+'</optgroup>':'');
+ const want=keep!==undefined?keep:ls.get('zk2sel','');
+ if(want&&BASE.concat(mine).indexOf(want)>-1)sel.value=want;
+ refresh();
+}
+function refresh(){
+ if(recOn)return;
+ const r=recs[curT()];
+ st(r?'✓ يوجد تسجيل لهذا الذكر (نحو '+r.d+' ثانية)':'لا يوجد تسجيل لهذا الذكر — سيُنطق بصوت الهاتف');
+ Z('rc-play').disabled=!r;Z('rc-del').disabled=!r;
+}
+Z('rc-use').checked=ls.get('zkuse',true)!==false;
+Z('rc-use').onchange=()=>ls.set('zkuse',Z('rc-use').checked);
+let recOn=false,recTimer=null,recT0=0,recText='',recPath='',pAud=null;
+fill();
+sel.onchange=()=>{ls.set('zk2sel',sel.value);refresh();};
+inp.addEventListener('input',refresh);
+Z('zk-add').onclick=()=>{
+ const t=inp.value.trim();if(!t){msg('اكتب الذكر أولاً في الخانة أعلاه');return;}
+ if(BASE.concat(mine).indexOf(t)>-1){msg('هذا الذكر موجود في القائمة');return;}
+ mine.push(t);ls.set('zk2',mine);ls.set('zk2sel',t);inp.value='';fill(t);msg('✓ أُضيف إلى قائمتك');
+};
+Z('zk-del').onclick=async()=>{
+ const t=sel.value,i=mine.indexOf(t);
+ if(i<0){msg('يمكنك حذف الأذكار التي أضفتها أنت فقط');return;}
+ mine.splice(i,1);ls.set('zk2',mine);ls.set('zk2sel','');
+ const r=recs[t];if(r){try{const d=DHP();if(d)await d.deleteFile({path:r.f});}catch(e){}delete recs[t];ls.set('zkrec',recs);}
+ fill('');msg('✓ حُذف من قائمتك');
+};
 
-async function ensure(it){
- const f=String(it&&it.f||'').replace(/[^A-Za-z0-9_]/g,'');if(!f)throw new Error('لا يوجد تسجيل لهذا الذكر');
- const d=DHP();
- if(!d)return {path:'',src:aurl(f)};
- const path='hisn/'+f+'.mp3';let r=await d.local({path:path});
- if(!r.exists){H('hs-st').textContent='⬇ جاري تنزيل التسجيل...';await d.download({url:aurl(f),path:path});r=await d.local({path:path});}
- if(!r.exists)throw new Error('تعذر تنزيل التسجيل');
- return {path:r.path,src:Capacitor.convertFileSrc('file://'+r.path)};
+// ===== تسجيل الصوت =====
+async function stopRec(){
+ clearInterval(recTimer);recTimer=null;recOn=false;Z('rc-rec').textContent='⏺ سجّل';
+ const d=DHP();let r={};try{r=await d.recStop();}catch(e){}
+ const secs=(Date.now()-recT0)/1000;
+ if(!r||!r.exists||secs<0.8){st('التسجيل قصير جداً أو لم يُحفظ، أعد المحاولة');return;}
+ recs[recText]={f:recPath,d:Math.round(secs*10)/10};ls.set('zkrec',recs);
+ refresh();st('✓ حُفظ التسجيل ('+recs[recText].d+' ثانية). اضغط ▶ لتسمعه');
 }
-function info(src){
- const a=new Audio(src);
- a.onloadedmetadata=()=>{const sec=Math.round(a.duration||0);if(!sec)return;
-  H('hs-st').textContent='✓ التسجيل جاهز — مدته نحو '+sec+' ثانية'+(sec+3>vsec()?' (الفترة المختارة أقصر من التسجيل، فسيُتخطّى التكرار أثناء تشغيله)':'');};
+Z('rc-rec').onclick=async()=>{
+ const d=DHP();if(!d){alert('التسجيل يعمل داخل التطبيق على الهاتف');return;}
+ if(recOn){await stopRec();return;}
+ const t=curT();if(!t){st('اختر ذكراً أو اكتبه أولاً');return;}
+ const path='rec/'+hid(t)+'.m4a';
+ try{await d.recStart({path:path});}
+ catch(e){const m=String((e&&e.message)||e);st(m.indexOf('no_permission')>-1?'لم يُمنح إذن الميكروفون. فعّله للتطبيق من إعدادات الهاتف ← التطبيقات ← صدقة جارية ← الأذونات':'تعذر بدء التسجيل: '+m);return;}
+ recOn=true;recText=t;recPath=path;recT0=Date.now();Z('rc-rec').textContent='⏹ إيقاف التسجيل';st('⏺ جاري التسجيل... انطق الذكر الآن');
+ recTimer=setInterval(()=>{const s=Math.floor((Date.now()-recT0)/1000);st('⏺ جاري التسجيل... '+s+' ث — انطق الذكر الآن');if(s>=30)stopRec();},250);
+};
+async function recSrc(t){
+ const r=recs[t],d=DHP();if(!r||!d)return null;
+ const i=await d.local({path:r.f});
+ if(!i.exists){delete recs[t];ls.set('zkrec',recs);refresh();return null;}
+ return {path:i.path,src:Capacitor.convertFileSrc('file://'+i.path)};
 }
+function stopPlay(){if(pAud){try{pAud.pause();}catch(e){}pAud=null;}}
+Z('rc-play').onclick=async()=>{
+ if(recOn)return;stopPlay();
+ const a=await recSrc(curT());if(!a){st('لا يوجد تسجيل لهذا الذكر');return;}
+ pAud=new Audio(a.src);const p=pAud.play();if(p&&p.catch)p.catch(()=>{});
+};
+Z('rc-del').onclick=async()=>{
+ if(recOn)return;const t=curT(),r=recs[t];if(!r)return;
+ if(!confirm('حذف تسجيل هذا الذكر؟'))return;
+ stopPlay();try{const d=DHP();if(d)await d.deleteFile({path:r.f});}catch(e){}
+ delete recs[t];ls.set('zkrec',recs);refresh();
+};
+
+// ===== التشغيل بالصوت المسجّل =====
 const og=$('v-go').onclick,ot=$('v-test').onclick,os=$('v-stop').onclick;
 $('v-go').onclick=async()=>{
- if(!H('hs-on').checked)return og();
- try{
-  const it=cur();const a=await ensure(it);info(a.src);
-  if(!a.path){alert('الصوت البشري يعمل داخل التطبيق على الهاتف');return;}
-  const opt=document.createElement('option');opt.value='AUDIO|'+a.path;$('x-voice').appendChild(opt);$('x-voice').value=opt.value;
-  const prev=$('v-custom').value;$('v-custom').value=strip(it.t).slice(0,70);
-  const p=og();
-  $('v-custom').value=prev;opt.remove();$('x-voice').value=ls.get('xv','');
-  await p;
- }catch(e){H('hs-st').textContent='تعذر تجهيز التسجيل: '+((e&&e.message)||e);}
+ if(recOn)await stopRec();
+ const t=curT();
+ if(!(Z('rc-use').checked&&recs[t]&&DHP()))return og();
+ let a=null;try{a=await recSrc(t);}catch(e){}
+ if(!a){st('ملف التسجيل غير موجود، سيُنطق بصوت الهاتف');return og();}
+ const opt=document.createElement('option');opt.value='AUDIO|'+a.path;$('x-voice').appendChild(opt);$('x-voice').value=opt.value;
+ const p=og();
+ opt.remove();$('x-voice').value=ls.get('xv','');
+ await p;
 };
 $('v-test').onclick=async()=>{
- if(!H('hs-on').checked)return ot();
- try{const a=await ensure(cur());info(a.src);if(tAud){try{tAud.pause();}catch(e){}}
-  tAud=new Audio(a.src);const pr=tAud.play();if(pr&&pr.catch)pr.catch(()=>{});
- }catch(e){H('hs-st').textContent='تعذر تشغيل التسجيل: '+((e&&e.message)||e);}
+ if(recOn)return;
+ if(Z('rc-use').checked&&recs[curT()]&&DHP()){Z('rc-play').onclick();return;}
+ return ot();
 };
-$('v-stop').onclick=async()=>{if(tAud){try{tAud.pause();}catch(e){}tAud=null;}return os();};
+$('v-stop').onclick=async()=>{stopPlay();return os();};
 })();
