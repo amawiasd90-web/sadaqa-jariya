@@ -30,7 +30,7 @@ public class DhikrService extends Service implements TextToSpeech.OnInitListener
   private MediaPlayer mp;
   private File wav;
   private PowerManager.WakeLock wl;
-  private String text = "", voice = "", lastNote = "";
+  private String text = "", voice = "", audio = "", lastNote = "";
   private long ms = 60000;
   @Override public IBinder onBind(Intent i) { return null; }
   @Override public void onCreate() {
@@ -38,6 +38,7 @@ public class DhikrService extends Service implements TextToSpeech.OnInitListener
     SharedPreferences sp = getSharedPreferences("dhikr", 0);
     text = sp.getString("text", "");
     voice = sp.getString("voice", "");
+    audio = sp.getString("audio", "");
     ms = sp.getLong("ms", 60000);
     lastNote = text;
   }
@@ -84,9 +85,10 @@ public class DhikrService extends Service implements TextToSpeech.OnInitListener
     boolean isTick = "TICK".equals(act);
     if (!isTick && i != null) {
       String t = i.getStringExtra("text"); if (t != null) text = t;
-      String v = i.getStringExtra("voice"); voice = v == null ? "" : v;
+      String v = i.getStringExtra("voice"); if (v == null) v = "";
+      if (v.startsWith("AUDIO|")) { audio = v.substring(6); voice = ""; } else { audio = ""; voice = v; }
       ms = i.getLongExtra("ms", 60000);
-      getSharedPreferences("dhikr", 0).edit().putString("text", text).putString("voice", voice).putLong("ms", ms).apply();
+      getSharedPreferences("dhikr", 0).edit().putString("text", text).putString("voice", voice).putString("audio", audio).putLong("ms", ms).apply();
       lastNote = text;
       count = 0;
     }
@@ -127,6 +129,7 @@ public class DhikrService extends Service implements TextToSpeech.OnInitListener
   }
   private void synth() {
     fileReady = false;
+    if (!audio.isEmpty()) return;
     try {
       if (wav == null) wav = new File(getCacheDir(), "dhikr.wav");
       if (wav.exists()) wav.delete();
@@ -135,12 +138,13 @@ public class DhikrService extends Service implements TextToSpeech.OnInitListener
       tts.synthesizeToFile(text, new Bundle(), wav, curId);
     } catch (Exception e) { }
   }
-  private boolean playFile() {
+  private boolean playPath(String path) {
     try {
       if (mp != null) { try { mp.release(); } catch (Exception e) { } mp = null; }
       MediaPlayer m = new MediaPlayer();
+      m.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK);
       m.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
-      m.setDataSource(wav.getAbsolutePath());
+      m.setDataSource(path);
       m.setOnCompletionListener(x -> { try { x.release(); } catch (Exception e) { } if (mp == x) mp = null; });
       m.prepare();
       m.start();
@@ -150,21 +154,33 @@ public class DhikrService extends Service implements TextToSpeech.OnInitListener
   }
   private void speakNow() {
     hold();
-    boolean viaFile = fileReady && wav != null && playFile();
-    if (!viaFile) {
-      if (!ready) { pending = true; return; }
-      int r = tts.speak(text, TextToSpeech.QUEUE_ADD, null, "d");
-      if (r != TextToSpeech.SUCCESS) {
-        fails++;
-        if (fails > 3) { notifyText("تعذر النطق، افتح التطبيق وأعد التشغيل"); return; }
-        ready = false; pending = true;
-        try { tts.shutdown(); } catch (Exception e) { }
-        tts = new TextToSpeech(this, this);
-        return;
+    boolean viaAudio = false;
+    if (!audio.isEmpty()) {
+      File af = new File(audio);
+      if (af.exists() && af.length() > 1000) {
+        try { if (mp != null && mp.isPlaying()) return; } catch (Exception e) { }
+        viaAudio = playPath(audio);
+      }
+    }
+    boolean viaFile = false;
+    if (!viaAudio) {
+      viaFile = fileReady && wav != null && playPath(wav.getAbsolutePath());
+      if (!viaFile) {
+        if (!ready) { pending = true; return; }
+        int r = tts.speak(text, TextToSpeech.QUEUE_ADD, null, "d");
+        if (r != TextToSpeech.SUCCESS) {
+          fails++;
+          if (fails > 3) { notifyText("تعذر النطق، افتح التطبيق وأعد التشغيل"); return; }
+          ready = false; pending = true;
+          try { tts.shutdown(); } catch (Exception e) { }
+          tts = new TextToSpeech(this, this);
+          return;
+        }
       }
     }
     fails = 0; count++;
-    notifyText(langOk ? "نُطق " + count + " مرة" + (viaFile ? "" : " (احتياطي)") : "لا يوجد صوت عربي مثبت على الجهاز");
+    if (viaAudio) notifyText("شُغّل التسجيل " + count + " مرة");
+    else notifyText(langOk ? "نُطق " + count + " مرة" + (viaFile ? "" : " (احتياطي)") : "لا يوجد صوت عربي مثبت على الجهاز");
   }
   @Override public void onDestroy() {
     cancelAlarm();
