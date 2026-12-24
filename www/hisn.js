@@ -12,6 +12,7 @@ inp.placeholder='اكتب أي ذكر هنا (يُنطق مباشرة، أو أ�
 inp.insertAdjacentHTML('afterend','<div style="text-align:center"><button class="b alt" id="zk-add">➕ أضف إلى قائمتي</button><button class="b alt" id="zk-del">🗑 احذف المحدد من قائمتي</button></div><div id="zk-msg" style="min-height:22px;font-size:14px"></div>'+
  '<div class="tf" id="rc-box" style="margin:10px 0"><b>🎙 صوتي أنا</b><div id="rc-st" style="margin:6px 0"></div>'+
  '<div style="text-align:center"><button class="b" id="rc-rec">⏺ سجّل</button><button class="b alt" id="rc-play">▶ اسمع</button><button class="b alt" id="rc-del">🗑 احذف التسجيل</button></div>'+
+ '<div style="text-align:center"><button class="b alt" id="rc-exp">📤 تصدير تسجيلاتي لتضمينها في التطبيق</button></div>'+
  '<label style="display:block;margin-top:6px"><input type="checkbox" id="rc-use" style="width:auto"> استعمل تسجيلي عند توفره (بدل صوت الهاتف)</label>'+
  '<p style="font-size:13px;margin:6px 0 0">اضغط ⏺ وانطق الذكر مرة واحدة بصوت واضح، ثم ⏹ للإيقاف (الحد الأقصى 30 ثانية). يمكن أن يسجّله أحد والديك أو أي شخص.</p></div>');
 const msg=t=>{Z('zk-msg').textContent=t;};
@@ -25,13 +26,14 @@ function fill(keep){
 }
 function refresh(){
  if(recOn)return;
- const r=recs[curT()];
- st(r?'✓ يوجد تسجيل لهذا الذكر (نحو '+r.d+' ثانية)':'لا يوجد تسجيل لهذا الذكر — سيُنطق بصوت الهاتف');
- Z('rc-play').disabled=!r;Z('rc-del').disabled=!r;
+ const t=curT(),r=recs[t],k=baseK(t),a=k&&app[k];
+ st(r?'✓ تسجيلك الخاص (نحو '+r.d+' ثانية)':(a?'✓ يُستعمل الصوت المضمَّن في التطبيق (صوت افتراضي)':'لا يوجد تسجيل لهذا الذكر — سيُنطق بصوت الهاتف'));
+ Z('rc-play').disabled=!(r||a);Z('rc-del').disabled=!r;
 }
 Z('rc-use').checked=ls.get('zkuse',true)!==false;
 Z('rc-use').onchange=()=>ls.set('zkuse',Z('rc-use').checked);
-let recOn=false,recTimer=null,recT0=0,recText='',recPath='',pAud=null;
+let recOn=false,recTimer=null,recT0=0,recText='',recPath='',pAud=null,app={};
+const baseK=t=>BASE.indexOf(t)+1;
 fill();
 sel.onchange=()=>{ls.set('zk2sel',sel.value);refresh();};
 inp.addEventListener('input',refresh);
@@ -74,9 +76,16 @@ async function recSrc(t){
  return {path:i.path,src:Capacitor.convertFileSrc('file://'+i.path)};
 }
 function stopPlay(){if(pAud){try{pAud.pause();}catch(e){}pAud=null;}}
+async function getAud(t){
+ if(!DHP())return null;
+ if(recs[t]){const r=await recSrc(t);if(r)return {path:r.path,src:r.src,kind:'own'};}
+ const k=baseK(t);
+ if(k&&app[k])return {path:app[k],src:Capacitor.convertFileSrc('file://'+app[k]),kind:'app'};
+ return null;
+}
 Z('rc-play').onclick=async()=>{
  if(recOn)return;stopPlay();
- const a=await recSrc(curT());if(!a){st('لا يوجد تسجيل لهذا الذكر');return;}
+ const a=await getAud(curT());if(!a){st('لا يوجد تسجيل لهذا الذكر');return;}
  pAud=new Audio(a.src);const p=pAud.play();if(p&&p.catch)p.catch(()=>{});
 };
 Z('rc-del').onclick=async()=>{
@@ -91,9 +100,9 @@ const og=$('v-go').onclick,ot=$('v-test').onclick,os=$('v-stop').onclick;
 $('v-go').onclick=async()=>{
  if(recOn)await stopRec();
  const t=curT();
- if(!(Z('rc-use').checked&&recs[t]&&DHP()))return og();
- let a=null;try{a=await recSrc(t);}catch(e){}
- if(!a){st('ملف التسجيل غير موجود، سيُنطق بصوت الهاتف');return og();}
+ if(!(Z('rc-use').checked&&DHP()))return og();
+ let a=null;try{a=await getAud(t);}catch(e){}
+ if(!a)return og();
  const opt=document.createElement('option');opt.value='AUDIO|'+a.path;$('x-voice').appendChild(opt);$('x-voice').value=opt.value;
  const p=og();
  opt.remove();$('x-voice').value=ls.get('xv','');
@@ -101,8 +110,26 @@ $('v-go').onclick=async()=>{
 };
 $('v-test').onclick=async()=>{
  if(recOn)return;
- if(Z('rc-use').checked&&recs[curT()]&&DHP()){Z('rc-play').onclick();return;}
+ if(Z('rc-use').checked&&DHP()&&(recs[curT()]||app[baseK(curT())])){Z('rc-play').onclick();return;}
  return ot();
 };
 $('v-stop').onclick=async()=>{stopPlay();return os();};
+// ===== تضمين صوتك في التطبيق =====
+async function initApp(){
+ const d=DHP();if(!d)return;
+ await Promise.all(BASE.map(async(t,i)=>{try{const r=await d.copyAsset({asset:'public/vd'+(i+1)+'.m4a',path:'voice/vd'+(i+1)+'.m4a'});app[i+1]=r.path;}catch(e){}}));
+ refresh();
+}
+Z('rc-exp').onclick=async()=>{
+ const d=DHP();if(!d){alert('التصدير يعمل داخل التطبيق على الهاتف');return;}
+ if(recOn)return;
+ const items=BASE.map((t,i)=>({k:i+1,r:recs[t]})).filter(x=>x.r);
+ if(!items.length){st('سجّل أولاً بعض الأذكار التسعة الأساسية (الأذكار المضافة يدوياً لا تُضمَّن)');return;}
+ const n=new Date(),p2=x=>String(x).padStart(2,'0');
+ const folder='SadaqaVoice-'+n.getFullYear()+p2(n.getMonth()+1)+p2(n.getDate())+'-'+p2(n.getHours())+p2(n.getMinutes());
+ let ok=0,err='';
+ for(const it of items){try{await d.exportFile({path:it.r.f,name:'vd'+it.k+'.m4a',folder:folder});ok++;}catch(e){err=String((e&&e.message)||e);}}
+ st(ok?'✓ صُدّر '+ok+' تسجيل إلى مجلد التنزيلات: Download/'+folder+' — ارفع ملفاتها (vd1.m4a ...) إلى GitHub داخل مجلد www'+(ok<items.length?' (فشل بعضها: '+err+')':''):'تعذر التصدير: '+err);
+};
+initApp();
 })();
