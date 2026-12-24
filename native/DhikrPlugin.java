@@ -205,6 +205,55 @@ public class DhikrPlugin extends Plugin {
     r.put("deleted", ok);
     c.resolve(r);
   }
+  @PluginMethod public void copyAsset(PluginCall c) {
+    String a = c.getString("asset", "");
+    String p = c.getString("path", "");
+    if (a.isEmpty() || p.isEmpty() || a.contains("..") || p.contains("..")) { c.reject("bad args"); return; }
+    try {
+      InputStream in = getContext().getAssets().open(a);
+      File f = new File(getContext().getFilesDir(), p);
+      f.getParentFile().mkdirs();
+      FileOutputStream out = new FileOutputStream(f);
+      byte[] buf = new byte[65536];
+      int n;
+      while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+      out.close();
+      in.close();
+      JSObject r = new JSObject();
+      r.put("path", f.getAbsolutePath());
+      c.resolve(r);
+    } catch (Exception e) {
+      c.reject("no_asset");
+    }
+  }
+  @PluginMethod public void exportFile(PluginCall c) {
+    String p = c.getString("path", "");
+    String name = c.getString("name", "");
+    String folder = c.getString("folder", "SadaqaVoice");
+    if (p.isEmpty() || p.contains("..") || name.isEmpty() || name.contains("/") || folder.contains("..")) { c.reject("bad args"); return; }
+    if (Build.VERSION.SDK_INT < 29) { c.reject("unsupported_android"); return; }
+    try {
+      File src = new File(getContext().getFilesDir(), p);
+      if (!src.exists()) { c.reject("missing"); return; }
+      android.content.ContentResolver cr = getContext().getContentResolver();
+      android.content.ContentValues v = new android.content.ContentValues();
+      v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+      v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "audio/mp4");
+      v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/" + folder);
+      android.net.Uri u = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+      if (u == null) { c.reject("insert_failed"); return; }
+      java.io.OutputStream os = cr.openOutputStream(u);
+      InputStream is = new java.io.FileInputStream(src);
+      byte[] buf = new byte[65536];
+      int n;
+      while ((n = is.read(buf)) > 0) os.write(buf, 0, n);
+      os.close();
+      is.close();
+      c.resolve();
+    } catch (Exception e) {
+      c.reject(e.getMessage() == null ? e.toString() : e.getMessage());
+    }
+  }
   @Override protected void handleOnDestroy() {
     killRec();
     super.handleOnDestroy();
